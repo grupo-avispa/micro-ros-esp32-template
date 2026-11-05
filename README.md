@@ -1,5 +1,5 @@
 # ESP32 micro-ROS template using PlatformIO
-![ROS2](https://img.shields.io/badge/ros2-jazzy-blue?logo=ros&logoColor=white)
+![ROS2](https://img.shields.io/badge/ros2-rolling-blue?logo=ros&logoColor=white)
 ![Espressif](https://img.shields.io/badge/Espressif-ESP32--S3-E7352C?logo=espressif&logoColor=white)
 ![License](https://img.shields.io/github/license/grupo-avispa/micro-ros-esp32-template)
 
@@ -20,7 +20,7 @@ A professional-grade firmware template for ESP32 microcontrollers running [micro
 - [PlatformIO](https://docs.platformio.org/) (Cross-platform build system). The official `espressif32@6.13.0` platform is pinned in `platformio.ini`
 - `git`, `python3` and `curl` (needed to fetch the submodule, the toolchain and the udev rules)
 - [ESP-IDF](https://docs.espressif.com/projects/esp-idf/) (managed automatically by PlatformIO)
-- [Robot Operating System (ROS) 2](https://docs.ros.org/en/jazzy/) (middleware for robotics)
+- [Robot Operating System (ROS) 2](https://docs.ros.org/en/rolling/) (middleware for robotics)
 - [micro-ROS](https://micro.ros.org/) (ROS 2 client library for microcontrollers)
 - ROS 2 build tools in the ESP-IDF Python environment (see [Setup](#setup))
 
@@ -30,7 +30,10 @@ This repository uses a git submodule for the micro-ROS component, so clone it re
 
 ```bash
 git clone --recurse-submodules https://github.com/grupo-avispa/micro-ros-esp32-template.git
-# or, if you already cloned it:
+```
+
+or, if you already cloned it:
+```bash
 git submodule update --init --recursive
 ```
 
@@ -46,13 +49,21 @@ git submodule update --remote components/micro_ros_espidf_component
 
 The `micro_ros_espidf_component` **builds micro-ROS from source** on the first build using the ROS 2 build tools (colcon/ament/rosidl). These must be available in the **Python environment that ESP-IDF uses** (PlatformIO ships its own, e.g. `~/.platformio/penv/.espidf-<version>`).
 
-Install them into that interpreter once:
+[`scripts/sanitize_env.py`](scripts/sanitize_env.py) is a PlatformIO `pre:` script that installs whatever is missing (ESP-IDF's Python requirements, `idf-component-manager`, `catkin_pkg`, `colcon-common-extensions`, `lark`, `empy`, `numpy`, and `intelhex` for esptool) every time PlatformIO loads the project, from the CLI or from the VS Code extension. PlatformIO creates the ESP-IDF venv *after* that script runs, so on a fresh machine the first run only prints a warning and may fail: just run the build again (or reload the VS Code window).
+
+To install them manually instead:
 
 ```bash
 # Locate the Python used by your PlatformIO ESP-IDF install (adjust the version):
 PY=~/.platformio/penv/.espidf-5.5.3/bin/python3
 
 $PY -m pip install catkin_pkg lark-parser "empy==3.3.4" colcon-common-extensions numpy
+# ESP-IDF's own Python requirements and the component manager (the rolling branch of the
+# component ships an idf_component.yml, so ESP-IDF needs idf-component-manager):
+$PY -m pip install -r ~/.platformio/packages/framework-espidf/tools/requirements/requirements.core.txt
+
+# esptool (used by PlatformIO to package the firmware) needs intelhex in PlatformIO's main env:
+~/.platformio/penv/bin/python -m pip install intelhex
 ```
 
 > `empy` must be pinned to `3.3.4`; newer 4.x releases are incompatible with `rosidl`.
@@ -147,11 +158,11 @@ Monitor serial output:
 
 A [`docker-compose.yml`](docker-compose.yml) is provided with ready-to-use micro-ROS Agent services, so you don't need a local ROS 2 install to run the Agent:
 
-| Service          | Purpose                                                        |
-| ----------------- | -------------------------------------------------------------- |
-| `udp-agent`       | UDP4 Agent on port `9999`, matching the default `AGENT_PORT` in `config_transport.hpp` |
-| `serial-agent0`   | Serial Agent over `/dev/ttyUSB0`, for USB-connected boards      |
-| `base`            | `microros/base:jazzy` dev container with the ROS 2 tooling   |
+| Service         | Purpose                                                                                |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `udp-agent`     | UDP4 Agent on port `9999`, matching the default `AGENT_PORT` in `config_transport.hpp` |
+| `serial-agent0` | Serial Agent over `/dev/ttyUSB0`, for USB-connected boards                             |
+| `base`          | `microros/base:rolling` dev container with the ROS 2 tooling                           |
 
 Start the UDP Agent (used by the WiFi transport in this template):
 
@@ -204,12 +215,12 @@ The ESP32-S3 has a USB-Serial/JTAG peripheral, so no external probe is needed. `
 
 The debug settings in `platformio.ini` work around problems of the default tooling, so keep them together:
 
-| Setting | Why |
-| ------- | --- |
-| `platform = espressif32@6.13.0` | The unpinned `espressif32` may resolve to a fork whose SCons breaks with older PlatformIO Core |
-| `platform_packages = ...tool-openocd-esp32@2.1200.20230419` | The default OpenOCD 0.11 resets the USB-JTAG on `reset halt` and GDB loses the target |
-| `debug_port = :3333` | PlatformIO Core 6.2 starts OpenOCD in pipe mode with `gdb port pipe`, which OpenOCD 0.12 no longer accepts |
-| `debug_load_mode = manual` | OpenOCD fails to erase the flash when GDB runs `load` |
+| Setting                                                     | Why                                                                                                        |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `platform = espressif32@6.13.0`                             | The unpinned `espressif32` may resolve to a fork whose SCons breaks with older PlatformIO Core             |
+| `platform_packages = ...tool-openocd-esp32@2.1200.20230419` | The default OpenOCD 0.11 resets the USB-JTAG on `reset halt` and GDB loses the target                      |
+| `debug_port = :3333`                                        | PlatformIO Core 6.2 starts OpenOCD in pipe mode with `gdb port pipe`, which OpenOCD 0.12 no longer accepts |
+| `debug_load_mode = manual`                                  | OpenOCD fails to erase the flash when GDB runs `load`                                                      |
 
 ## The example: a timer-driven publisher
 
@@ -241,9 +252,9 @@ RCCHECK(rclc_publisher_init_default(
 
 The example runs a single micro-ROS task; add your own FreeRTOS tasks (sensor reading, processing, etc.) and communicate with the executor through thread-safe queues.
 
-| Task              | Priority | Purpose                                    |
-| ----------------- | -------- | ------------------------------------------ |
-| **uros_task**     | 5        | Runs the micro-ROS node, timer & executor  |
+| Task          | Priority | Purpose                                   |
+| ------------- | -------- | ----------------------------------------- |
+| **uros_task** | 5        | Runs the micro-ROS node, timer & executor |
 
 ## Project structure
 

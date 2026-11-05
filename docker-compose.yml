@@ -1,6 +1,6 @@
 services:
   base:
-    image: microros/base:jazzy
+    image: microros/base:rolling
     network_mode: host
     privileged: true
     stdin_open: true
@@ -12,7 +12,7 @@ services:
 
   serial-agent0:
     container_name: serial-agent0
-    image: microros/micro-ros-agent:jazzy
+    image: microros/micro-ros-agent:rolling
     network_mode: host
     privileged: true
     tty: true
@@ -25,7 +25,7 @@ services:
 
   udp-agent:
     container_name: udp-agent0
-    image: microros/micro-ros-agent:jazzy
+    image: microros/micro-ros-agent:rolling
     network_mode: host
     privileged: true
     tty: true
