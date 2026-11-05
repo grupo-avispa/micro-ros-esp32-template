@@ -22,7 +22,7 @@ A professional-grade firmware template for ESP32 microcontrollers running [micro
 - [ESP-IDF](https://docs.espressif.com/projects/esp-idf/) (managed automatically by PlatformIO)
 - [Robot Operating System (ROS) 2](https://docs.ros.org/en/rolling/) (middleware for robotics)
 - [micro-ROS](https://micro.ros.org/) (ROS 2 client library for microcontrollers)
-- ROS 2 build tools in the ESP-IDF Python environment (see [Setup](#setup))
+- ROS 2 build tools in the ESP-IDF Python environment (installed automatically, see [Setup](#setup))
 
 ## Getting the sources
 
@@ -47,42 +47,9 @@ git submodule update --remote components/micro_ros_espidf_component
 
 ## Setup
 
-The `micro_ros_espidf_component` **builds micro-ROS from source** on the first build using the ROS 2 build tools (colcon/ament/rosidl). These must be available in the **Python environment that ESP-IDF uses** (PlatformIO ships its own, e.g. `~/.platformio/penv/.espidf-<version>`).
+Open the folder in VS Code with the [PlatformIO IDE extension](https://platformio.org/install/ide?install=vscode). When PlatformIO loads the project, [`scripts/sanitize_env.py`](scripts/sanitize_env.py) installs the Python build tools micro-ROS needs and strips any sourced ROS 2 environment, so there is nothing else to configure. On a fresh machine the very first build may fail once while PlatformIO creates its ESP-IDF environment: just build again.
 
-[`scripts/sanitize_env.py`](scripts/sanitize_env.py) is a PlatformIO `pre:` script that installs whatever is missing (ESP-IDF's Python requirements, `idf-component-manager`, `catkin_pkg`, `colcon-common-extensions`, `lark`, `empy`, `numpy`, and `intelhex` for esptool) every time PlatformIO loads the project, from the CLI or from the VS Code extension. PlatformIO creates the ESP-IDF venv *after* that script runs, so on a fresh machine the first run only prints a warning and may fail: just run the build again (or reload the VS Code window).
-
-To install them manually instead:
-
-```bash
-# Locate the Python used by your PlatformIO ESP-IDF install (adjust the version):
-PY=~/.platformio/penv/.espidf-5.5.3/bin/python3
-
-$PY -m pip install catkin_pkg lark-parser "empy==3.3.4" colcon-common-extensions numpy
-# ESP-IDF's own Python requirements and the component manager (the rolling branch of the
-# component ships an idf_component.yml, so ESP-IDF needs idf-component-manager):
-$PY -m pip install -r ~/.platformio/packages/framework-espidf/tools/requirements/requirements.core.txt
-
-# esptool (used by PlatformIO to package the firmware) needs intelhex in PlatformIO's main env:
-~/.platformio/penv/bin/python -m pip install intelhex
-```
-
-> `empy` must be pinned to `3.3.4`; newer 4.x releases are incompatible with `rosidl`.
-
-### Building on a machine with ROS 2 sourced
-
-If your shell sources a system ROS 2 (`/opt/ros/...` or a colcon workspace), its environment variables **and** its entries in `PATH` leak into the isolated micro-ROS build and break it (CMake's `find_package` searches the parent of every `PATH` entry, pulling in host ROS packages).
-
-Use the provided [`build.sh`](build.sh) wrapper, which strips the ROS environment before invoking PlatformIO:
-
-```bash
-./build.sh run              # build
-./build.sh run -t upload    # build and flash
-./build.sh run -t monitor   # open the serial monitor
-```
-
-If your machine does **not** source ROS 2, plain `pio run` works too.
-
-> The first build compiles micro-ROS from source and takes several minutes. If you add the submodule or change `custom.meta` after a previous build, delete `.pio/build` so CMake reconfigures.
+The first build compiles micro-ROS from source and takes several minutes. See [docs/build-environment.md](docs/build-environment.md) for the details, the manual installation and building from a terminal with ROS 2 sourced.
 
 ### Linux: USB permissions
 
@@ -133,22 +100,9 @@ static char ROS_NODE_NAME[] = "esp32_node";
 
 ## Building and Flashing
 
-> On a machine with ROS 2 sourced, use `./build.sh` instead of `pio` (see [Setup](#setup)).
+Use the PlatformIO buttons in the VS Code status bar: **Build** (check icon), **Upload** (arrow icon) and **Serial Monitor** (plug icon).
 
-Build the project:
-```bash
-./build.sh run
-```
-
-Upload to ESP32:
-```bash
-./build.sh run -t upload
-```
-
-Monitor serial output:
-```bash
-./build.sh run -t monitor
-```
+From a terminal, the same tasks are `pio run`, `pio run -t upload` and `pio run -t monitor`. If your shell sources ROS 2, use [`./build.sh`](build.sh) instead of `pio`.
 
 ## Usage
 
@@ -273,6 +227,8 @@ The example runs a single micro-ROS task; add your own FreeRTOS tasks (sensor re
 ├── components/
 │   └── micro_ros_espidf_component/  # micro-ROS component (git submodule)
 ├── build.sh                         # PlatformIO wrapper that strips the host ROS environment
+├── docs/                            # extra documentation (build environment)
+├── scripts/sanitize_env.py          # PlatformIO pre-script: installs Python deps, strips host ROS env
 ├── custom.meta                      # micro-ROS (rmw) build configuration
 └── platformio.ini
 ```
@@ -283,10 +239,10 @@ The example runs a single micro-ROS task; add your own FreeRTOS tasks (sensor re
 The micro-ROS component is not registered. Ensure the submodule is checked out (`git submodule update --init --recursive`) so it lives under `components/micro_ros_espidf_component/`.
 
 ### `ModuleNotFoundError: No module named 'catkin_pkg'` (or `colcon` / `empy`)
-The ROS 2 build tools are missing from the ESP-IDF Python environment. See [Setup](#setup).
+The ROS 2 build tools are missing from the ESP-IDF Python environment. They are normally installed automatically; build again, or see [docs/build-environment.md](docs/build-environment.md) to install them manually.
 
 ### `Could not find ROS middleware implementation 'rmw_cyclonedds_cpp'` / host `/opt/ros` packages
-A system ROS 2 environment is leaking into the isolated micro-ROS build. Build with [`build.sh`](build.sh), which strips the ROS environment and `PATH`.
+A system ROS 2 environment is leaking into the isolated micro-ROS build. See [docs/build-environment.md](docs/build-environment.md#building-on-a-machine-with-ros-2-sourced) and build with [`build.sh`](build.sh), which strips the ROS environment and `PATH`.
 
 ### `No module named 'SCons.Tool.FortranCommon'`
 PlatformIO resolved `platform = espressif32` to a fork that is incompatible with your PlatformIO Core. Keep the platform pinned (`espressif32@6.13.0`) as in `platformio.ini`.
