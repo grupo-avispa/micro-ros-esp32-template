@@ -30,7 +30,7 @@
  */
 
 /// ROS 2 Domain ID for network isolation (0-232)
-static constexpr uint32_t ROS_DOMAIN_ID = 11;
+static constexpr uint32_t ROS_DOMAIN_ID = 42;
 
 /// ROS 2 Node name
 static char ROS_NODE_NAME[] = "esp32_node";

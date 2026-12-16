@@ -72,21 +72,23 @@ static void timer_callback(rcl_timer_t* timer, int64_t last_call_time, uintptr_t
 
 #ifdef CONFIG_MICRO_ROS_ESP_XRCE_DDS_MIDDLEWARE
 /**
- * @brief Sets the micro-ROS Agent address, preferring automatic discovery.
- *        Falls back to the static AGENT_IP and AGENT_PORT (config_transport.hpp) if no Agent
- *        answers the multicast discovery request.
+ * @brief Sets the micro-ROS Agent address, using automatic discovery if AGENT_DISCOVERY is
+ *        enabled. Falls back to the static AGENT_IP and AGENT_PORT (config_transport.hpp) if
+ *        discovery is disabled or no Agent answers the multicast request.
  * @param rmw_options RMW init options to fill with the Agent address.
  * @return RCL_RET_OK if an address was set, an error code otherwise.
  */
 static rcl_ret_t setAgentAddress(rmw_init_options_t* rmw_options)
 {
-  if (rmw_uros_discover_agent(rmw_options) == RMW_RET_OK)
+  if (AGENT_DISCOVERY)
   {
-    ESP_LOGI(MACROS_TAG, "micro-ROS Agent found by discovery");
-    return RCL_RET_OK;
+    if (rmw_uros_discover_agent(rmw_options) == RMW_RET_OK)
+    {
+      ESP_LOGI(MACROS_TAG, "micro-ROS Agent found by discovery");
+      return RCL_RET_OK;
+    }
+    ESP_LOGW(MACROS_TAG, "micro-ROS Agent discovery failed, using %s:%s", AGENT_IP, AGENT_PORT);
   }
-
-  ESP_LOGW(MACROS_TAG, "micro-ROS Agent discovery failed, using %s:%s", AGENT_IP, AGENT_PORT);
   return rmw_uros_options_set_udp_address(AGENT_IP, AGENT_PORT, rmw_options);
 }
 #endif

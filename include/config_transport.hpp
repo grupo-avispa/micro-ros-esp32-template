@@ -42,10 +42,14 @@ static constexpr char WIFI_PASSWORD[] = "YOUR_PASSWORD";
 /// Maximum number of WiFi connection retries before giving up.
 static constexpr int WIFI_MAXIMUM_RETRY = 10;
 
-/// Fallback IP address of the micro-ROS Agent (dotted-decimal string), used only if discovery fails.
+/// Find the micro-ROS Agent by multicast discovery. If false, or if no Agent answers,
+/// the static AGENT_IP and AGENT_PORT below are used.
+static constexpr bool AGENT_DISCOVERY = true;
+
+/// IP address of the micro-ROS Agent (dotted-decimal string), used when discovery is off or fails.
 static constexpr char AGENT_IP[] = "192.168.0.0";
 
-/// Fallback UDP port of the micro-ROS Agent (string, as required by the micro-ROS API).
+/// UDP port of the micro-ROS Agent (string, as required by the micro-ROS API).
 static constexpr char AGENT_PORT[] = "9999";
 
 /** @} */

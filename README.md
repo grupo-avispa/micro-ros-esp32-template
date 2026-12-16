@@ -66,7 +66,7 @@ sudo usermod -aG dialout $USER   # log out and back in afterwards
 
 ### WiFi and Agent (in code)
 
-WiFi credentials are defined in [`include/config_transport.hpp`](include/config_transport.hpp). The firmware brings up the WiFi station itself (`wifi_connect()` in `main.cpp`), so there is no need to use `menuconfig` for these. The micro-ROS Agent is found automatically by multicast discovery (`rmw_uros_discover_agent()`), so you do not need to know its IP; `AGENT_IP` and `AGENT_PORT` are only a fallback, used when no Agent answers the discovery request:
+WiFi credentials are defined in [`include/config_transport.hpp`](include/config_transport.hpp). The firmware brings up the WiFi station itself (`wifi_connect()` in `main.cpp`), so there is no need to use `menuconfig` for these. The micro-ROS Agent is found automatically by multicast discovery (`rmw_uros_discover_agent()`), so you do not need to know its IP; `AGENT_IP` and `AGENT_PORT` are only a fallback, used when no Agent answers the discovery request or when you disable it with `AGENT_DISCOVERY = false`:
 
 ```cpp
 /// WiFi network SSID (network name).
