@@ -18,9 +18,9 @@
  * @brief Minimal micro-ROS example: an std_msgs/Int32 publisher driven by a
  *        timer, running inside a dedicated FreeRTOS task.
  *
- * The node connects to the micro-ROS Agent over WiFi (UDP). WiFi credentials and
- * the Agent IP/port are defined in include/config_transport.hpp; the firmware
- * brings up the WiFi station itself instead of relying on the ESP-IDF menuconfig.
+ * The node connects to the micro-ROS Agent over WiFi (UDP), found by multicast discovery.
+ * WiFi credentials and the fallback Agent IP/port are defined in include/config_transport.hpp;
+ * the firmware brings up the WiFi station itself instead of relying on the ESP-IDF menuconfig.
  */
 
 #include "esp_log.h"
@@ -70,6 +70,27 @@ static void timer_callback(rcl_timer_t* timer, int64_t last_call_time, uintptr_t
   }
 }
 
+#ifdef CONFIG_MICRO_ROS_ESP_XRCE_DDS_MIDDLEWARE
+/**
+ * @brief Sets the micro-ROS Agent address, preferring automatic discovery.
+ *        Falls back to the static AGENT_IP and AGENT_PORT (config_transport.hpp) if no Agent
+ *        answers the multicast discovery request.
+ * @param rmw_options RMW init options to fill with the Agent address.
+ * @return RCL_RET_OK if an address was set, an error code otherwise.
+ */
+static rcl_ret_t setAgentAddress(rmw_init_options_t* rmw_options)
+{
+  if (rmw_uros_discover_agent(rmw_options) == RMW_RET_OK)
+  {
+    ESP_LOGI(MACROS_TAG, "micro-ROS Agent found by discovery");
+    return RCL_RET_OK;
+  }
+
+  ESP_LOGW(MACROS_TAG, "micro-ROS Agent discovery failed, using %s:%s", AGENT_IP, AGENT_PORT);
+  return rmw_uros_options_set_udp_address(AGENT_IP, AGENT_PORT, rmw_options);
+}
+#endif
+
 /**
  * @brief micro-ROS task: initializes the node, publisher, timer and executor,
  *        then spins forever.
@@ -85,9 +106,9 @@ static void micro_ros_task(void* arg) {
   RCCHECK(rcl_init_options_set_domain_id(&init_options, ROS_DOMAIN_ID));
 
 #ifdef CONFIG_MICRO_ROS_ESP_XRCE_DDS_MIDDLEWARE
-  // Set the static Agent address (from config_transport.hpp) instead of discovery.
+  // Discover the Agent on the network, or use the static address as a fallback.
   rmw_init_options_t* rmw_options = rcl_init_options_get_rmw_init_options(&init_options);
-  RCCHECK(rmw_uros_options_set_udp_address(AGENT_IP, AGENT_PORT, rmw_options));
+  RCCHECK(setAgentAddress(rmw_options));
 #endif
 
   // Create the support structure (context) with the configured options.

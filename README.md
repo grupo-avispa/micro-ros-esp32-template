@@ -66,7 +66,7 @@ sudo usermod -aG dialout $USER   # log out and back in afterwards
 
 ### WiFi and Agent (in code)
 
-WiFi credentials and the micro-ROS Agent address are defined in [`include/config_transport.hpp`](include/config_transport.hpp). The firmware brings up the WiFi station itself (`wifi_connect()` in `main.cpp`), so there is no need to use `menuconfig` for these:
+WiFi credentials are defined in [`include/config_transport.hpp`](include/config_transport.hpp). The firmware brings up the WiFi station itself (`wifi_connect()` in `main.cpp`), so there is no need to use `menuconfig` for these. The micro-ROS Agent is found automatically by multicast discovery (`rmw_uros_discover_agent()`), so you do not need to know its IP; `AGENT_IP` and `AGENT_PORT` are only a fallback, used when no Agent answers the discovery request:
 
 ```cpp
 /// WiFi network SSID (network name).
@@ -75,10 +75,10 @@ static constexpr char WIFI_SSID[] = "YOUR_SSID";
 /// WiFi network password (WPA/WPA2).
 static constexpr char WIFI_PASSWORD[] = "YOUR_PASSWORD";
 
-/// IP address of the micro-ROS Agent (dotted-decimal string).
+/// Fallback IP address of the micro-ROS Agent (dotted-decimal string), used only if discovery fails.
 static constexpr char AGENT_IP[] = "192.168.0.150";
 
-/// UDP port of the micro-ROS Agent (string, as required by the micro-ROS API).
+/// Fallback UDP port of the micro-ROS Agent (string, as required by the micro-ROS API).
 static constexpr char AGENT_PORT[] = "9999";
 ```
 
@@ -114,7 +114,7 @@ A [`docker-compose.yml`](docker-compose.yml) is provided with ready-to-use micro
 
 | Service         | Purpose                                                                                |
 | --------------- | -------------------------------------------------------------------------------------- |
-| `udp-agent`     | UDP4 Agent on port `9999`, matching the default `AGENT_PORT` in `config_transport.hpp` |
+| `udp-agent`     | UDP4 Agent on port `9999` (the fallback `AGENT_PORT`) with discovery enabled on port `7400` |
 | `serial-agent0` | Serial Agent over `/dev/ttyUSB0`, for USB-connected boards                             |
 | `base`          | `microros/base:rolling` dev container with the ROS 2 tooling                           |
 
@@ -130,14 +130,14 @@ Or the serial Agent, if you flashed with the serial transport instead:
 docker compose up serial-agent0
 ```
 
-Both containers use `network_mode: host` so the Agent is reachable at the host machine's IP — this is the `AGENT_IP` you set in `config_transport.hpp`. Stop them with `docker compose down`.
+Both containers use `network_mode: host` so the Agent is reachable at the host machine's IP and receives the multicast discovery requests of the board. If your network blocks multicast, set that IP as the fallback `AGENT_IP` in `config_transport.hpp`. Stop them with `docker compose down`.
 
 #### Option B: Native `ros2 run`
 
 On a machine with ROS 2 installed:
 
 ```bash
-ros2 run micro_ros_agent micro_ros_agent udp4 --port 9999
+ros2 run micro_ros_agent micro_ros_agent udp4 --port 9999 --discovery 7400
 ```
 
 ### 2. Verify Connection
@@ -259,7 +259,8 @@ GDB must not flash. Keep `debug_load_mode = manual` and flash with `./build.sh r
 `sdkconfig.esp32-s3-devkitc-1` is set to 2 MB. Set the real size of your module with `./build.sh run -t menuconfig` (Serial flasher config) if it has more.
 
 ### Connection Issues
-- Verify WiFi credentials and the Agent IP/port in `include/config_transport.hpp`.
+- Verify WiFi credentials in `include/config_transport.hpp`.
+- Check the log for `micro-ROS Agent found by discovery`. If it shows `discovery failed`, the board and the Agent are not on the same multicast-enabled network: fix that or set the fallback `AGENT_IP`/`AGENT_PORT` in `config_transport.hpp`.
 - Ensure the micro-ROS Agent is running and reachable: `ping <agent_ip>`.
 - Confirm both device and Agent use the same `ROS_DOMAIN_ID`.
 
